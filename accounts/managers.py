@@ -1,4 +1,6 @@
 from django.contrib.auth.base_user import BaseUserManager
+from django.db import transaction
+
 
 
 class UserManager(BaseUserManager):
@@ -9,6 +11,8 @@ class UserManager(BaseUserManager):
         password=None,
         **extra_fields
     ):
+        from accounts.models.worker_profile import WorkerProfile
+
 
         if not email:
             raise ValueError(
@@ -17,19 +21,26 @@ class UserManager(BaseUserManager):
 
         email = self.normalize_email(email)
 
-        user = self.model(
-            email=email,
-            **extra_fields
-        )
+        with transaction.atomic():
 
-        user.set_password(password)
+            user = self.model(
+                email=email,
+                **extra_fields
+            )
 
-        user.save(
-            using=self._db
-        )
+            user.set_password(password)
+
+            user.save(
+                using=self._db
+            )
+
+            if user.role == user.Role.WORKER:
+                WorkerProfile.objects.create(
+                    user=user
+                )
 
         return user
-    
+
     def create_superuser(
         self,
         email,
